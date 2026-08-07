@@ -1,0 +1,62 @@
+name: Deploy a GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  # Permite redeployar a mano desde la pestaña Actions.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Si se pushea dos veces seguidas, deja terminar el deploy en curso y encola el nuevo.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        env:
+          # GitHub Pages sirve el sitio en /<repo>/, así que el base tiene que
+          # coincidir. Lo tomamos del nombre real del repo para aguantar renames.
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          # Secret del repo (Settings > Secrets and variables > Actions).
+          # Es la project API key de PostHog: pública y sólo de escritura.
+          VITE_PUBLIC_POSTHOG_KEY: ${{ secrets.VITE_PUBLIC_POSTHOG_KEY }}
+          VITE_PUBLIC_POSTHOG_HOST: ${{ vars.VITE_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com' }}
+          VITE_ENVIRONMENT: PRODUCTION
+        run: npm run build
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

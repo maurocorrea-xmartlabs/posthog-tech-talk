@@ -141,3 +141,6 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# El ejemplo sí se commitea (no tiene secretos).
+!.env.example
